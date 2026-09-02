@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - EduBot</title>
+    <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body class="login-body">
+    <div class="login-container">
+        <header class="chat-header" style="border-radius: 12px 12px 0 0;">
+            <h1>EduBot Login</h1>
+            <p>Please sign in to access your tutor</p>
+        </header>
+        
+        <form id="login-form" class="login-form">
+            <div id="error-message" class="error-message" style="display: none;">Invalid username or password.</div>
+            
+            <div class="input-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" placeholder="Enter username (e.g., student)" required />
+            </div>
+            
+            <div class="input-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="Enter password (e.g., pass123)" required />
+            </div>
+            
+            <button type="submit" id="login-btn">Login</button>
+        </form>
+    </div>
+    
+    <script src="login.js?v=2"></script>
+</body>
+</html>
+

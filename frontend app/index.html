@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Educational Chatbot</title>
+    <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+    <div class="chat-container">
+        <header class="chat-header" style="position: relative;">
+            <h1>EduBot</h1>
+            <p>Your personal AI tutor</p>
+            <button id="logout-btn" style="position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,0.2); border: none; color: white; padding: 5px 10px; border-radius: 5px; cursor: pointer;">Logout</button>
+        </header>
+        
+        <div class="chat-box" id="chat-box">
+            <!-- Messages will appear here -->
+            <div class="message ai-message">
+                <div class="message-content">
+                    Hello! I'm your educational tutor. What would you like to learn about today?
+                </div>
+            </div>
+        </div>
+        
+        <div class="input-area">
+            <input type="text" id="user-input" placeholder="Ask a question..." autocomplete="off" />
+            <button id="send-btn">Send</button>
+        </div>
+    </div>
+    
+    <script src="app.js?v=2"></script>
+</body>
+</html>
+
