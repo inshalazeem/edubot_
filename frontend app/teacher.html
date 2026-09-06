@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teacher Dashboard - EduBot</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; background-color: #f4f4f9; color: #333; }
+        .header { background-color: #4CAF50; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { margin: 0; font-size: 24px; }
+        .header button { padding: 8px 15px; border: none; border-radius: 4px; background-color: white; color: #4CAF50; cursor: pointer; font-weight: bold; }
+        .container { display: flex; max-width: 1200px; margin: 20px auto; gap: 20px; }
+        .sidebar { width: 300px; background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .sidebar h2 { margin-top: 0; }
+        .student-list { list-style: none; padding: 0; margin: 0; }
+        .student-item { padding: 10px; border-bottom: 1px solid #ddd; cursor: pointer; }
+        .student-item:hover { background-color: #f0f0f0; }
+        .main-content { flex: 1; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .chat-log { max-height: 500px; overflow-y: auto; border: 1px solid #ddd; padding: 15px; border-radius: 4px; background: #fafafa; }
+        .msg { margin-bottom: 10px; padding: 10px; border-radius: 4px; }
+        .msg.user { background-color: #e3f2fd; margin-left: 20px; }
+        .msg.model { background-color: #f1f8e9; margin-right: 20px; }
+        .msg-time { font-size: 0.8em; color: #888; display: block; margin-top: 5px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Teacher Dashboard</h1>
+        <div>
+            <span id="welcome-msg" style="margin-right: 15px;"></span>
+            <button id="logout-btn">Logout</button>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="sidebar">
+            <h2>Students</h2>
+            <ul class="student-list" id="student-list">
+                <li>Loading students...</li>
+            </ul>
+        </div>
+        
+        <div class="main-content">
+            <h2 id="selected-student-name">Select a student</h2>
+            <button id="summarize-btn" style="display:none; margin-bottom: 10px; cursor: pointer;">Summarize Weaknesses (AI)</button>
+            <div id="ai-summary" style="display:none; background: #e8f5e9; padding: 15px; border-radius: 4px; margin-bottom: 15px; border-left: 4px solid #4CAF50;"></div>
+            <div id="chat-log" class="chat-log" style="display: none;">
+                <!-- Chat logs will appear here -->
+            </div>
+            <p id="no-selection-msg">Click on a student to view their learning activity and chat history.</p>
+        </div>
+    </div>
+
+    <script src="teacher.js"></script>
+</body>
+</html>

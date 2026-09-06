@@ -20,12 +20,19 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
         const data = await response.json();
         
         if (data.success) {
-            // Store simple auth flag in local storage
-            localStorage.setItem('eduBotLoggedIn', 'true');
+            // Store auth token and role
+            localStorage.setItem('eduBotToken', data.token);
+            localStorage.setItem('eduBotRole', data.role);
             localStorage.setItem('eduBotUser', username);
             
-            // Redirect to the chatbot page
-            window.location.href = '/';
+            // Redirect based on role
+            if (data.role === 'teacher') {
+                window.location.href = '/teacher.html';
+            } else if (data.role === 'admin') {
+                window.location.href = '/admin.html';
+            } else {
+                window.location.href = '/';
+            }
         } else {
             errorMsg.textContent = data.message || 'Invalid credentials.';
             errorMsg.style.display = 'block';

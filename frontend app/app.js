@@ -1,5 +1,6 @@
 // Check if user is logged in
-if (localStorage.getItem('eduBotLoggedIn') !== 'true') {
+const token = localStorage.getItem('eduBotToken');
+if (!token) {
     window.location.href = '/login.html';
 }
 
@@ -9,10 +10,18 @@ const sendBtn = document.getElementById('send-btn');
 const logoutBtn = document.getElementById('logout-btn');
 
 logoutBtn.addEventListener('click', () => {
-    localStorage.removeItem('eduBotLoggedIn');
+    localStorage.removeItem('eduBotToken');
+    localStorage.removeItem('eduBotRole');
     localStorage.removeItem('eduBotUser');
     window.location.href = '/login.html';
 });
+
+const progressBtn = document.getElementById('progress-btn');
+if (progressBtn) {
+    progressBtn.addEventListener('click', () => {
+        alert("You have asked " + (messages.length > 1 ? Math.floor((messages.length - 1)/2) : 0) + " questions so far. Keep up the great work learning!");
+    });
+}
 // Keep track of the conversation history
 let messages = [
     { role: 'model', content: "Hello! I'm your educational tutor. What would you like to learn about today?" }
@@ -81,7 +90,10 @@ async function sendMessage() {
     try {
         const response = await fetch(API_URL, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token
+            },
             body: JSON.stringify({ messages: messages })
         });
         
@@ -93,6 +105,13 @@ async function sendMessage() {
             messages.push({ role: 'model', content: data.reply });
         } else if (data.error) {
             chatBox.appendChild(createMessageElement('Error: ' + data.error, 'model'));
+        } else if (data.detail) {
+            chatBox.appendChild(createMessageElement('Server Error: ' + JSON.stringify(data.detail), 'model'));
+            if (data.detail === "Not authenticated" || data.detail === "Invalid token") {
+                setTimeout(() => { window.location.href = '/login.html'; }, 2000);
+            }
+        } else {
+            chatBox.appendChild(createMessageElement('Unknown error occurred. Please try again.', 'model'));
         }
     } catch (error) {
         removeLoadingIndicator();
