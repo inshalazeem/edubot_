@@ -1,16 +1,17 @@
 import os
 from dotenv import load_dotenv
-from langchain_community.document_loaders import PyPDFLoader
+from langchain_community.document_loaders import PyPDFDirectoryLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
+from langchain_huggingface import HuggingFaceEmbeddings
 
 load_dotenv()
 
-# 1. Load the PDF
-print("Loading the PDF... This might take a minute.")
-loader = PyPDFLoader("data/Science.pdf")
-pages = loader.load()
-print(f"Loaded {len(pages)} pages.")
+print("Loading PDFs from data folder... This might take a minute.")
+# Load ALL PDFs in the data directory
+loader = PyPDFDirectoryLoader("data")
+docs = loader.load()
+print(f"Loaded {len(docs)} pages.")
 
 # 2. Split the text into manageable chunks
 print("Splitting text into paragraphs...")
@@ -19,7 +20,7 @@ text_splitter = RecursiveCharacterTextSplitter(
     chunk_overlap=200,
     length_function=len,
 )
-chunks = text_splitter.split_documents(pages)
+chunks = text_splitter.split_documents(docs)
 print(f"Created {len(chunks)} text chunks.")
 
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -35,4 +36,4 @@ db = Chroma.from_documents(
     persist_directory="./chroma_db"
 )
 
-print("✅ Success! Your book has been stored in the chroma_db folder.")
+print("Success! Your books have been stored in the chroma_db folder.")
