@@ -189,6 +189,7 @@ from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 
 def process_subject_pdf(file_path: str):
+    file_path = os.path.abspath(file_path)
     print(f"Processing PDF for subject: {file_path}")
     loader = PyPDFLoader(file_path)
     docs = loader.load()
@@ -210,6 +211,7 @@ def process_subject_pdf(file_path: str):
     print("Subject PDF successfully embedded locally.")
 
 def remove_subject_vectors(file_path: str):
+    file_path = os.path.abspath(file_path)
     try:
         embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
         vector_db = Chroma(persist_directory="./chroma_db_local", embedding_function=embeddings)

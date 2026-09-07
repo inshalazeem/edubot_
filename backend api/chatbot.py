@@ -40,16 +40,23 @@ def get_chat_response(messages: list[dict], subject_filename: str = None):
             # If a specific subject is selected, filter by that PDF's file path
             search_kwargs = {"k": 3}
             if subject_filename:
-                # The PyPDFLoader source is an absolute or relative path ending with data/filename
-                # Since we don't know the exact string, ChromaDB allows basic matching or we can just hope it matches "data\\filename.pdf" or we use a `where_document` if it's text.
-                # Actually, PyPDFLoader saves `source` as whatever string we passed to it.
-                # In main.py we passed: os.path.join(os.path.dirname(__file__), "data", file.filename)
-                # So we need to reconstruct that exact path for the `where` filter.
-                file_path = os.path.join(os.path.dirname(__file__), "data", subject_filename)
+                # PyPDFLoader saves `source` as the absolute path it was given.
+                # Use os.path.abspath to guarantee it matches the exact string used during ingestion.
+                base_dir = os.path.abspath(os.path.dirname(__file__))
+                file_path = os.path.join(base_dir, "data", subject_filename)
                 search_kwargs["filter"] = {"source": file_path}
+                print(f"Filtering by source: {file_path}")
                 
             results = vector_db.similarity_search(user_query, **search_kwargs)
-            context = "\n\n".join([doc.page_content for doc in results])
+            
+            context_pieces = []
+            for doc in results:
+                # Add 1 to page number because PyPDFLoader is 0-indexed
+                page_num = doc.metadata.get("page", 0) + 1
+                source_file = os.path.basename(doc.metadata.get("source", ""))
+                context_pieces.append(f"[Source: {source_file}, Page {page_num}]\n{doc.page_content}")
+                
+            context = "\n\n".join(context_pieces)
         except Exception as e:
             print(f"Error retrieving from vector database: {e}")
             if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
@@ -58,13 +65,15 @@ def get_chat_response(messages: list[dict], subject_filename: str = None):
 
     # Determine system instruction based on mode
     if subject_filename:
-        # Strict mode
+        # Strict mode with elaboration and citations
         system_instruction = (
-            f"You are a strict expert tutor for this specific subject. "
-            f"You MUST answer the user's questions based strictly on the provided syllabus context below. "
-            f"If the answer to the user's question is not explicitly contained in the context, you must reply EXACTLY with: "
-            f"'I cannot answer this as it is outside the scope of your provided syllabus.' "
-            f"Do not use any outside knowledge.\n\nContext:\n{context}"
+            f"You are a helpful, expert tutor for the specific subject selected by the student. "
+            f"You MUST use the provided syllabus context to answer the user's questions. "
+            f"You are encouraged to elaborate, simplify, and explain the concepts found in the context to help the student understand better. "
+            f"However, if the student asks a question that goes entirely off-topic or is not covered in the provided syllabus context, you must politely refuse and say exactly: "
+            f"'I cannot answer this as it is outside the scope of your provided syllabus. Please keep your questions related to the syllabus material.' "
+            f"\n\nCRITICAL RULE: When you provide an answer from the syllabus, you MUST cite the source book and page number at the end of your response, based on the tags provided in the context blocks (e.g. 'This topic is found in Science 8.pdf on Page 42').\n\n"
+            f"Context:\n{context}"
         )
     else:
         # General educator mode
