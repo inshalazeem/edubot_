@@ -11,7 +11,7 @@ load_dotenv()
 # Load the vector database once at startup
 try:
     print("Loading vector database...")
-    embeddings = GoogleGenerativeAIEmbeddings(model="models/text-embedding-004")
+    embeddings = GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-2")
     vector_db = Chroma(persist_directory="./chroma_db_google", embedding_function=embeddings)
     print("Vector database loaded successfully.")
 except Exception as e:
