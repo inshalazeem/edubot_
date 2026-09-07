@@ -33,6 +33,14 @@ def get_chat_response(messages: list[dict], subject_filename: str = None):
     
     user_query = messages[-1].get("content", "")
     
+    # Smart Context Retrieval for Follow-up Questions
+    # If the user just types "simplify it" (short text), the vector DB won't find the original topic.
+    # We append their previous question to the search query so the database remembers what we are talking about.
+    search_query = user_query
+    if len(user_query.split()) < 10 and len(messages) >= 3:
+        previous_user_query = messages[-3].get("content", "")
+        search_query = f"{previous_user_query} {user_query}"
+    
     # Retrieve relevant context
     context = ""
     if vector_db:
@@ -47,7 +55,7 @@ def get_chat_response(messages: list[dict], subject_filename: str = None):
                 search_kwargs["filter"] = {"source": file_path}
                 print(f"Filtering by source: {file_path}")
                 
-            results = vector_db.similarity_search(user_query, **search_kwargs)
+            results = vector_db.similarity_search(search_query, **search_kwargs)
             
             context_pieces = []
             for doc in results:
