@@ -186,7 +186,7 @@ import time
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_chroma import Chroma
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from langchain_huggingface import HuggingFaceEmbeddings
 
 def process_subject_pdf(file_path: str):
     print(f"Processing PDF for subject: {file_path}")
@@ -196,33 +196,24 @@ def process_subject_pdf(file_path: str):
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200, length_function=len)
     chunks = text_splitter.split_documents(docs)
     
-    embeddings = GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-2")
-    vector_db = Chroma(persist_directory="./chroma_db_google", embedding_function=embeddings)
+    embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+    vector_db = Chroma(persist_directory="./chroma_db_local", embedding_function=embeddings)
     
-    batch_size = 10
+    batch_size = 50 # Local embeddings can handle larger batches safely
     for i in range(0, len(chunks), batch_size):
         batch = chunks[i:i+batch_size]
-        success = False
-        while not success:
-            try:
-                vector_db.add_documents(batch)
-                success = True
-            except Exception as e:
-                if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-                    time.sleep(30)
-                else:
-                    print(f"Error embedding: {e}")
-                    return
-        time.sleep(4)
-    print("Subject PDF successfully embedded.")
+        try:
+            vector_db.add_documents(batch)
+        except Exception as e:
+            print(f"Error embedding: {e}")
+            return
+    print("Subject PDF successfully embedded locally.")
 
 def remove_subject_vectors(file_path: str):
     try:
-        embeddings = GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-2")
-        vector_db = Chroma(persist_directory="./chroma_db_google", embedding_function=embeddings)
+        embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+        vector_db = Chroma(persist_directory="./chroma_db_local", embedding_function=embeddings)
         # Delete by source metadata
-        # ChromaDB requires the exact string used during insertion
-        # PyPDFLoader usually uses the exact file_path passed to it
         vector_db._collection.delete(where={"source": file_path})
         print(f"Deleted vectors for {file_path}")
     except Exception as e:

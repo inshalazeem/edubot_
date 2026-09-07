@@ -4,15 +4,15 @@ from google.genai import types
 from prompts import EDUCATOR_PROMPT
 from dotenv import load_dotenv
 from langchain_chroma import Chroma
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from langchain_huggingface import HuggingFaceEmbeddings
 
 load_dotenv()
 
 # Load the vector database once at startup
 try:
     print("Loading vector database...")
-    embeddings = GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-2")
-    vector_db = Chroma(persist_directory="./chroma_db_google", embedding_function=embeddings)
+    embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+    vector_db = Chroma(persist_directory="./chroma_db_local", embedding_function=embeddings)
     print("Vector database loaded successfully.")
 except Exception as e:
     print(f"Warning: Could not load vector database. {e}")
@@ -52,6 +52,9 @@ def get_chat_response(messages: list[dict], subject_filename: str = None):
             context = "\n\n".join([doc.page_content for doc in results])
         except Exception as e:
             print(f"Error retrieving from vector database: {e}")
+            if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+                return "I'm sorry, but my knowledge database is currently overloaded with too many requests (API Rate Limit). Please wait about a minute and try asking your question again!"
+            return "I'm sorry, I am having trouble accessing the knowledge database right now."
 
     # Determine system instruction based on mode
     if subject_filename:
