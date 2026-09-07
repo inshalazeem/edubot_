@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 
 from chatbot import get_chat_response
 from database import get_db, init_db
-from models import User, ChatMessage, RoleEnum, Assessment, MCQQuestion, AssessmentAttempt
+from models import User, ChatMessage, RoleEnum, Assessment, MCQQuestion, AssessmentAttempt, Subject
 
 SECRET_KEY = "super-secret-edubot-key"
 ALGORITHM = "HS256"
@@ -177,24 +177,125 @@ def create_user(req: NewUserRequest, current_user: User = Depends(get_current_ad
     db.commit()
     return {"success": True}
 
-from fastapi import UploadFile, File
+from fastapi import UploadFile, File, Form, BackgroundTasks
 import shutil
+import time
+from langchain_community.document_loaders import PyPDFLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_chroma import Chroma
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
-@app.post("/api/admin/upload")
-async def upload_pdf(file: UploadFile = File(...), current_user: User = Depends(get_current_admin)):
+def process_subject_pdf(file_path: str):
+    print(f"Processing PDF for subject: {file_path}")
+    loader = PyPDFLoader(file_path)
+    docs = loader.load()
+    
+    text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200, length_function=len)
+    chunks = text_splitter.split_documents(docs)
+    
+    embeddings = GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-2")
+    vector_db = Chroma(persist_directory="./chroma_db_google", embedding_function=embeddings)
+    
+    batch_size = 10
+    for i in range(0, len(chunks), batch_size):
+        batch = chunks[i:i+batch_size]
+        success = False
+        while not success:
+            try:
+                vector_db.add_documents(batch)
+                success = True
+            except Exception as e:
+                if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+                    time.sleep(30)
+                else:
+                    print(f"Error embedding: {e}")
+                    return
+        time.sleep(4)
+    print("Subject PDF successfully embedded.")
+
+def remove_subject_vectors(file_path: str):
+    try:
+        embeddings = GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-2")
+        vector_db = Chroma(persist_directory="./chroma_db_google", embedding_function=embeddings)
+        # Delete by source metadata
+        # ChromaDB requires the exact string used during insertion
+        # PyPDFLoader usually uses the exact file_path passed to it
+        vector_db._collection.delete(where={"source": file_path})
+        print(f"Deleted vectors for {file_path}")
+    except Exception as e:
+        print(f"Failed to delete vectors: {e}")
+
+@app.get("/api/admin/subjects")
+def get_subjects(current_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    subjects = db.query(Subject).all()
+    return [{"id": s.id, "name": s.name, "filename": s.filename, "created_at": s.created_at} for s in subjects]
+
+@app.post("/api/admin/subject")
+async def create_subject(
+    background_tasks: BackgroundTasks,
+    name: str = Form(...), 
+    file: UploadFile = File(...), 
+    current_user: User = Depends(get_current_admin), 
+    db: Session = Depends(get_db)
+):
     file_path = os.path.join(os.path.dirname(__file__), "data", file.filename)
     
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
+        
+    subject = Subject(name=name, filename=file.filename)
+    db.add(subject)
+    db.commit()
+    db.refresh(subject)
     
-    # We could trigger add_book.py here, or we can just run it in a subprocess
-    import subprocess
-    # Run the ingestion script (modifying it first to accept arguments would be ideal, but for now we'll just run it)
-    # We'll just run python add_book.py assuming it uses whatever is in data/
-    # For a robust system, add_book.py should be refactored to take the filename.
-    subprocess.Popen(["python", "add_book.py"])
+    background_tasks.add_task(process_subject_pdf, file_path)
+    return {"success": True, "message": "Subject added and processing started.", "subject_id": subject.id}
+
+@app.put("/api/admin/subject/{subject_id}")
+async def update_subject(
+    subject_id: int,
+    background_tasks: BackgroundTasks,
+    name: str = Form(...),
+    file: UploadFile = File(None),
+    current_user: User = Depends(get_current_admin),
+    db: Session = Depends(get_db)
+):
+    subject = db.query(Subject).filter(Subject.id == subject_id).first()
+    if not subject:
+        raise HTTPException(status_code=404, detail="Subject not found")
+        
+    subject.name = name
     
-    return {"success": True, "message": "File uploaded and processing started."}
+    if file:
+        old_file_path = os.path.join(os.path.dirname(__file__), "data", subject.filename)
+        remove_subject_vectors(old_file_path)
+        if os.path.exists(old_file_path):
+            os.remove(old_file_path)
+            
+        new_file_path = os.path.join(os.path.dirname(__file__), "data", file.filename)
+        with open(new_file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+            
+        subject.filename = file.filename
+        background_tasks.add_task(process_subject_pdf, new_file_path)
+        
+    db.commit()
+    return {"success": True, "message": "Subject updated."}
+
+@app.delete("/api/admin/subject/{subject_id}")
+def delete_subject(subject_id: int, current_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    subject = db.query(Subject).filter(Subject.id == subject_id).first()
+    if not subject:
+        raise HTTPException(status_code=404, detail="Subject not found")
+        
+    file_path = os.path.join(os.path.dirname(__file__), "data", subject.filename)
+    remove_subject_vectors(file_path)
+    if os.path.exists(file_path):
+        os.remove(file_path)
+        
+    db.delete(subject)
+    db.commit()
+    return {"success": True, "message": "Subject deleted."}
 
 
 from fastapi import Form
