@@ -21,7 +21,7 @@ except Exception as e:
 # Initialize the client. It will automatically pick up GEMINI_API_KEY from environment variables.
 client = genai.Client()
 
-def get_chat_response(messages: list[dict]):
+def get_chat_response(messages: list[dict], subject_filename: str = None):
     """
     messages format:
     [
@@ -33,19 +33,41 @@ def get_chat_response(messages: list[dict]):
     
     user_query = messages[-1].get("content", "")
     
-    # Retrieve relevant context from the 8th class science book
+    # Retrieve relevant context
     context = ""
     if vector_db:
         try:
-            results = vector_db.similarity_search(user_query, k=3)
+            # If a specific subject is selected, filter by that PDF's file path
+            search_kwargs = {"k": 3}
+            if subject_filename:
+                # The PyPDFLoader source is an absolute or relative path ending with data/filename
+                # Since we don't know the exact string, ChromaDB allows basic matching or we can just hope it matches "data\\filename.pdf" or we use a `where_document` if it's text.
+                # Actually, PyPDFLoader saves `source` as whatever string we passed to it.
+                # In main.py we passed: os.path.join(os.path.dirname(__file__), "data", file.filename)
+                # So we need to reconstruct that exact path for the `where` filter.
+                file_path = os.path.join(os.path.dirname(__file__), "data", subject_filename)
+                search_kwargs["filter"] = {"source": file_path}
+                
+            results = vector_db.similarity_search(user_query, **search_kwargs)
             context = "\n\n".join([doc.page_content for doc in results])
         except Exception as e:
             print(f"Error retrieving from vector database: {e}")
 
-    # Inject context into system instructions if found
-    system_instruction = EDUCATOR_PROMPT
-    if context:
-        system_instruction += f"\n\nHere is relevant context from the 8th class Science textbook to help answer the user:\n\n{context}\n\nUse this context to guide your response. Remember you are talking to an 8th grader."
+    # Determine system instruction based on mode
+    if subject_filename:
+        # Strict mode
+        system_instruction = (
+            f"You are a strict expert tutor for this specific subject. "
+            f"You MUST answer the user's questions based strictly on the provided syllabus context below. "
+            f"If the answer to the user's question is not explicitly contained in the context, you must reply EXACTLY with: "
+            f"'I cannot answer this as it is outside the scope of your provided syllabus.' "
+            f"Do not use any outside knowledge.\n\nContext:\n{context}"
+        )
+    else:
+        # General educator mode
+        system_instruction = EDUCATOR_PROMPT
+        if context:
+            system_instruction += f"\n\nHere is relevant context from the textbook to help answer the user:\n\n{context}\n\nUse this context to guide your response."
 
     formatted_contents = []
     for msg in messages:

@@ -69,6 +69,29 @@ function removeLoadingIndicator() {
     }
 }
 
+async function fetchSubjects() {
+    try {
+        const response = await fetch('/api/student/subjects', {
+            headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (response.ok) {
+            const subjects = await response.json();
+            const select = document.getElementById('chat-subject-select');
+            subjects.forEach(sub => {
+                const option = document.createElement('option');
+                option.value = sub.filename;
+                option.textContent = sub.name;
+                select.appendChild(option);
+            });
+        }
+    } catch (e) {
+        console.error("Failed to load subjects", e);
+    }
+}
+
+// Call on load
+fetchSubjects();
+
 async function sendMessage() {
     const text = userInput.value.trim();
     if (!text) return;
@@ -87,6 +110,9 @@ async function sendMessage() {
     
     showLoadingIndicator();
     
+    // Get selected subject
+    const subjectFilename = document.getElementById('chat-subject-select').value;
+    
     try {
         const response = await fetch(API_URL, {
             method: 'POST',
@@ -94,7 +120,10 @@ async function sendMessage() {
                 'Content-Type': 'application/json',
                 'Authorization': 'Bearer ' + token
             },
-            body: JSON.stringify({ messages: messages })
+            body: JSON.stringify({ 
+                messages: messages,
+                subject_filename: subjectFilename || null 
+            })
         });
         
         const data = await response.json();

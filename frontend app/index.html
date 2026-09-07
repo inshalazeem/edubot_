@@ -31,10 +31,15 @@
             
             <!-- Chat View -->
             <div id="view-chat" class="view-panel active" style="height: 100%; display: flex; flex-direction: column; padding: 0;">
-                <div class="chat-header">
+                <div class="chat-header" style="display: flex; justify-content: space-between; align-items: center;">
                     <div class="title-area">
-                        <h1>✨ Chat with Lumina</h1>
-                        <p>Your personal AI tutor. Ask me anything about your studies!</p>
+                        <h1 style="margin-bottom: 5px;">✨ Chat with Lumina</h1>
+                        <p style="margin: 0; font-size: 14px; color: var(--text-muted);">Your personal AI tutor. Ask me anything about your studies!</p>
+                    </div>
+                    <div>
+                        <select id="chat-subject-select" style="padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border-color); background: white; cursor: pointer; outline: none;">
+                            <option value="">General Tutor (All Subjects)</option>
+                        </select>
                     </div>
                 </div>
                 
@@ -69,6 +74,6 @@
         </div>
     </div>
     
-    <script src="app.js?v=6"></script>
+    <script src="app.js?v=4"></script>
 </body>
 </html>

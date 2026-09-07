@@ -99,19 +99,22 @@ def login(request: LoginRequest, db: Session = Depends(get_db)):
     )
     return {"success": True, "token": access_token, "role": user.role}
 
+from typing import Optional
+
 class Message(BaseModel):
     role: str
     content: str
 
 class ChatRequest(BaseModel):
     messages: List[Message]
+    subject_filename: Optional[str] = None
 
 @app.post("/api/chat")
 async def chat_endpoint(request: ChatRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     messages_dict = [{"role": msg.role, "content": msg.content} for msg in request.messages]
     
     try:
-        reply = get_chat_response(messages_dict)
+        reply = get_chat_response(messages_dict, request.subject_filename)
         
         # Log the conversation in DB
         if request.messages:
@@ -229,6 +232,11 @@ def remove_subject_vectors(file_path: str):
 def get_subjects(current_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
     subjects = db.query(Subject).all()
     return [{"id": s.id, "name": s.name, "filename": s.filename, "created_at": s.created_at} for s in subjects]
+
+@app.get("/api/student/subjects")
+def get_student_subjects(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    subjects = db.query(Subject).all()
+    return [{"id": s.id, "name": s.name, "filename": s.filename} for s in subjects]
 
 @app.post("/api/admin/subject")
 async def create_subject(
