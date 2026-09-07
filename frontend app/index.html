@@ -3,35 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Educational Chatbot</title>
-    <link rel="stylesheet" href="style.css?v=2">
+    <title>Lumina - Tutor</title>
+    <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
     <div class="chat-container">
-        <header class="chat-header" style="position: relative;">
-            <h1>EduBot</h1>
-            <p>Your personal AI tutor</p>
-            <div style="position: absolute; top: 20px; right: 20px;">
-                <button id="progress-btn" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 5px 10px; border-radius: 5px; cursor: pointer; margin-right: 10px;">My Progress</button>
-                <button id="logout-btn" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 5px 10px; border-radius: 5px; cursor: pointer;">Logout</button>
+        <header class="chat-header">
+            <div class="title-area">
+                <h1>✨ Lumina</h1>
+                <p>Your AI Science Tutor</p>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button id="progress-btn" class="btn btn-outline">My Progress</button>
+                <button id="logout-btn" class="btn btn-outline">Logout</button>
             </div>
         </header>
         
         <div class="chat-box" id="chat-box">
-            <!-- Messages will appear here -->
             <div class="message ai-message">
                 <div class="message-content">
-                    Hello! I'm your educational tutor. What would you like to learn about today?
+                    Hello! I'm Lumina, your personal educational tutor. What would you like to learn about today?
                 </div>
             </div>
         </div>
         
         <div class="input-area">
-            <input type="text" id="user-input" placeholder="Ask a question..." autocomplete="off" />
-            <button id="send-btn">Send</button>
+            <input type="text" id="user-input" placeholder="Ask a question about your science book..." autocomplete="off" />
+            <button id="send-btn" class="btn">Send ✨</button>
         </div>
     </div>
     
-    <script src="app.js?v=3"></script>
+    <script src="app.js?v=4"></script>
 </body>
 </html>

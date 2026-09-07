@@ -4,15 +4,15 @@ from google.genai import types
 from prompts import EDUCATOR_PROMPT
 from dotenv import load_dotenv
 from langchain_chroma import Chroma
-from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
 load_dotenv()
 
 # Load the vector database once at startup
 try:
     print("Loading vector database...")
-    embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
-    vector_db = Chroma(persist_directory="./chroma_db", embedding_function=embeddings)
+    embeddings = GoogleGenerativeAIEmbeddings(model="models/text-embedding-004")
+    vector_db = Chroma(persist_directory="./chroma_db_google", embedding_function=embeddings)
     print("Vector database loaded successfully.")
 except Exception as e:
     print(f"Warning: Could not load vector database. {e}")

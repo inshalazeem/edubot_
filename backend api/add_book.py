@@ -23,17 +23,25 @@ text_splitter = RecursiveCharacterTextSplitter(
 chunks = text_splitter.split_documents(docs)
 print(f"Created {len(chunks)} text chunks.")
 
-from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
+import time
+import shutil
 
-# 3. Create embeddings and store in ChromaDB
-print("Converting text to vectors and saving to database... (This requires internet only the first time to download the model)")
-embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+# 3. Create embeddings and store in ChromaDB using Google (Uses NO RAM, unlike HuggingFace)
+print("Converting text to vectors using Google AI... this takes exactly 0 RAM!")
+embeddings = GoogleGenerativeAIEmbeddings(model="models/text-embedding-004")
 
-# This saves a 'chroma_db' folder in the current directory
-db = Chroma.from_documents(
-    documents=chunks,
-    embedding=embeddings,
-    persist_directory="./chroma_db"
-)
+# We must process in small batches to avoid hitting Google's 100 Requests Per Minute limit!
+db = Chroma(persist_directory="./chroma_db_google", embedding_function=embeddings)
+
+batch_size = 10
+total_batches = (len(chunks) // batch_size) + 1
+
+for i in range(0, len(chunks), batch_size):
+    batch = chunks[i:i+batch_size]
+    print(f"Processing batch {i//batch_size + 1} of {total_batches}...")
+    db.add_documents(batch)
+    # Sleep to respect the 100 Requests Per Minute free tier quota
+    time.sleep(7)
 
 print("Success! Your books have been stored in the chroma_db folder.")
