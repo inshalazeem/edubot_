@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 
 from chatbot import get_chat_response
 from database import get_db, init_db
-from models import User, ChatMessage, RoleEnum
+from models import User, ChatMessage, RoleEnum, Assessment, MCQQuestion, AssessmentAttempt
 
 SECRET_KEY = "super-secret-edubot-key"
 ALGORITHM = "HS256"
@@ -195,6 +195,276 @@ async def upload_pdf(file: UploadFile = File(...), current_user: User = Depends(
     subprocess.Popen(["python", "add_book.py"])
     
     return {"success": True, "message": "File uploaded and processing started."}
+
+
+from fastapi import Form
+from typing import Optional
+
+class MCQData(BaseModel):
+    question_text: str
+    option_a: str
+    option_b: str
+    option_c: str
+    option_d: str
+    correct_option: str
+
+class MCQAssessmentRequest(BaseModel):
+    title: str
+    questions: List[MCQData]
+
+@app.post("/api/teacher/assessment/mcq")
+def create_mcq_assessment(req: MCQAssessmentRequest, current_user: User = Depends(get_current_teacher), db: Session = Depends(get_db)):
+    new_assessment = Assessment(title=req.title, type="MCQ", teacher_id=current_user.id)
+    db.add(new_assessment)
+    db.commit()
+    db.refresh(new_assessment)
+    
+    for q in req.questions:
+        db.add(MCQQuestion(
+            assessment_id=new_assessment.id,
+            question_text=q.question_text,
+            option_a=q.option_a,
+            option_b=q.option_b,
+            option_c=q.option_c,
+            option_d=q.option_d,
+            correct_option=q.correct_option
+        ))
+    db.commit()
+    return {"success": True, "assessment_id": new_assessment.id}
+
+@app.post("/api/teacher/assessment/pdf")
+async def create_pdf_assessment(
+    title: str = Form(...),
+    question_paper: UploadFile = File(...),
+    answer_key: UploadFile = File(...),
+    current_user: User = Depends(get_current_teacher), 
+    db: Session = Depends(get_db)
+):
+    upload_dir = os.path.join(os.path.dirname(__file__), "uploads")
+    os.makedirs(upload_dir, exist_ok=True)
+    
+    qp_filename = f"q_{datetime.utcnow().timestamp()}_{question_paper.filename}"
+    ak_filename = f"a_{datetime.utcnow().timestamp()}_{answer_key.filename}"
+    
+    with open(os.path.join(upload_dir, qp_filename), "wb") as buffer:
+        shutil.copyfileobj(question_paper.file, buffer)
+        
+    with open(os.path.join(upload_dir, ak_filename), "wb") as buffer:
+        shutil.copyfileobj(answer_key.file, buffer)
+        
+    new_assessment = Assessment(
+        title=title, 
+        type="PDF", 
+        teacher_id=current_user.id,
+        question_pdf_filename=qp_filename,
+        answer_key_pdf_filename=ak_filename
+    )
+    db.add(new_assessment)
+    db.commit()
+    return {"success": True}
+
+@app.get("/api/assessments")
+def get_assessments(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    assessments = db.query(Assessment).all()
+    res = []
+    for a in assessments:
+        # Check if student has already attempted it
+        attempt = db.query(AssessmentAttempt).filter(
+            AssessmentAttempt.assessment_id == a.id,
+            AssessmentAttempt.student_id == current_user.id
+        ).first() if current_user.role == "student" else None
+        
+        res.append({
+            "id": a.id,
+            "title": a.title,
+            "type": a.type,
+            "teacher_id": a.teacher_id,
+            "has_attempted": attempt is not None,
+            "score": attempt.score if attempt else None,
+            "total": attempt.total if attempt else None
+        })
+    return res
+
+@app.get("/api/assessment/{id}")
+def get_assessment(id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    a = db.query(Assessment).filter(Assessment.id == id).first()
+    if not a:
+        raise HTTPException(status_code=404, detail="Assessment not found")
+        
+    res = {
+        "id": a.id,
+        "title": a.title,
+        "type": a.type
+    }
+    
+    if a.type == "MCQ":
+        questions = db.query(MCQQuestion).filter(MCQQuestion.assessment_id == a.id).all()
+        res["questions"] = []
+        for q in questions:
+            q_data = {
+                "id": q.id,
+                "question_text": q.question_text,
+                "option_a": q.option_a,
+                "option_b": q.option_b,
+                "option_c": q.option_c,
+                "option_d": q.option_d
+            }
+            # Only include correct_option if teacher/admin
+            if current_user.role != "student":
+                q_data["correct_option"] = q.correct_option
+            res["questions"].append(q_data)
+            
+    elif a.type == "PDF":
+        res["question_pdf_url"] = f"/uploads/{a.question_pdf_filename}"
+        if current_user.role != "student":
+            res["answer_key_pdf_url"] = f"/uploads/{a.answer_key_pdf_filename}"
+            
+    return res
+
+class MCQSubmitRequest(BaseModel):
+    answers: dict # {question_id: selected_option}
+
+@app.post("/api/student/assessment/{id}/submit_mcq")
+def submit_mcq(id: int, req: MCQSubmitRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if current_user.role != "student":
+        raise HTTPException(status_code=403, detail="Only students can submit")
+        
+    a = db.query(Assessment).filter(Assessment.id == id).first()
+    if not a or a.type != "MCQ":
+        raise HTTPException(status_code=400, detail="Invalid assessment")
+        
+    existing = db.query(AssessmentAttempt).filter(AssessmentAttempt.assessment_id == id, AssessmentAttempt.student_id == current_user.id).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Already attempted")
+        
+    questions = db.query(MCQQuestion).filter(MCQQuestion.assessment_id == id).all()
+    score = 0
+    total = len(questions)
+    
+    feedback_lines = []
+    
+    for q in questions:
+        selected = req.answers.get(str(q.id))
+        if selected == q.correct_option:
+            score += 1
+            feedback_lines.append(f"Q: {q.question_text}\nYour answer: {selected} ✅ Correct")
+        else:
+            feedback_lines.append(f"Q: {q.question_text}\nYour answer: {selected} ❌ Incorrect. Correct answer is {q.correct_option}")
+            
+    attempt = AssessmentAttempt(
+        assessment_id=id,
+        student_id=current_user.id,
+        score=score,
+        total=total,
+        student_answers_text=str(req.answers),
+        feedback_report="\n\n".join(feedback_lines)
+    )
+    db.add(attempt)
+    db.commit()
+    
+    return {"success": True, "score": score, "total": total}
+
+class PDFSubmitRequest(BaseModel):
+    student_answers_text: str
+
+from langchain_community.document_loaders import PyPDFLoader
+
+def extract_text_from_pdf(filepath):
+    try:
+        loader = PyPDFLoader(filepath)
+        docs = loader.load()
+        return "\n".join([doc.page_content for doc in docs])
+    except:
+        return "Could not read PDF text."
+
+@app.post("/api/student/assessment/{id}/submit_pdf")
+def submit_pdf(id: int, req: PDFSubmitRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if current_user.role != "student":
+        raise HTTPException(status_code=403, detail="Only students can submit")
+        
+    a = db.query(Assessment).filter(Assessment.id == id).first()
+    if not a or a.type != "PDF":
+        raise HTTPException(status_code=400, detail="Invalid assessment")
+        
+    existing = db.query(AssessmentAttempt).filter(AssessmentAttempt.assessment_id == id, AssessmentAttempt.student_id == current_user.id).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Already attempted")
+        
+    # Read Answer Key PDF
+    ak_path = os.path.join(os.path.dirname(__file__), "uploads", a.answer_key_pdf_filename)
+    qp_path = os.path.join(os.path.dirname(__file__), "uploads", a.question_pdf_filename)
+    
+    ak_text = extract_text_from_pdf(ak_path)
+    qp_text = extract_text_from_pdf(qp_path)
+    
+    # Call Gemini to Grade
+    prompt = f"""You are an automated grading assistant for an educational platform.
+You are given the Question Paper text, the Answer Key text, and the Student's Answers.
+Your task is to grade the student's answers. 
+
+Question Paper:
+{qp_text[:2000]}
+
+Answer Key:
+{ak_text[:2000]}
+
+Student Answers:
+{req.student_answers_text}
+
+Provide your feedback in this EXACT format:
+SCORE: [number out of 100]
+REPORT:
+[Provide a detailed, encouraging report. List which questions were correct, and which were incorrect along with the correct answers.]
+"""
+    
+    client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+    response = client.models.generate_content(
+        model='gemini-2.5-flash',
+        contents=prompt
+    )
+    
+    feedback = response.text
+    score = 0
+    try:
+        # Extract score line: SCORE: 85
+        import re
+        match = re.search(r"SCORE:\s*(\d+)", feedback)
+        if match:
+            score = int(match.group(1))
+    except:
+        pass
+        
+    attempt = AssessmentAttempt(
+        assessment_id=id,
+        student_id=current_user.id,
+        score=score,
+        total=100,
+        student_answers_text=req.student_answers_text,
+        feedback_report=feedback
+    )
+    db.add(attempt)
+    db.commit()
+    
+    return {"success": True, "score": score, "total": 100}
+
+@app.get("/api/teacher/assessment/{id}/reports")
+def get_assessment_reports(id: int, current_user: User = Depends(get_current_teacher), db: Session = Depends(get_db)):
+    a = db.query(Assessment).filter(Assessment.id == id).first()
+    if not a:
+        raise HTTPException(status_code=404, detail="Assessment not found")
+        
+    attempts = db.query(AssessmentAttempt).filter(AssessmentAttempt.assessment_id == id).all()
+    res = []
+    for attempt in attempts:
+        res.append({
+            "student_username": attempt.student.username,
+            "score": attempt.score,
+            "total": attempt.total,
+            "student_answers": attempt.student_answers_text,
+            "feedback": attempt.feedback_report,
+            "timestamp": attempt.timestamp
+        })
+    return res
 
 # Serve the static files (frontend)
 frontend_path = os.path.join(os.path.dirname(__file__), "..", "frontend app")

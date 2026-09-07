@@ -62,7 +62,7 @@ async function loadStudentActivity(id, name) {
         // Logs are returned descending, so reverse to show chronological
         logs.reverse().forEach(log => {
             const div = document.createElement('div');
-            div.className = `msg ${log.role}`;
+            div.className = `log-msg ${log.role}`;
             
             const content = document.createElement('div');
             content.textContent = log.content;

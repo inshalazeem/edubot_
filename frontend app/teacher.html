@@ -3,44 +3,159 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lumina - Teacher Dashboard</title>
-    <link rel="stylesheet" href="style.css?v=4">
+    <title>Lumina - Teacher Portal</title>
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
-    <header class="dash-header">
-        <h1>✨ Lumina Teacher Portal</h1>
-        <div style="display: flex; align-items: center; gap: 15px;">
-            <span id="welcome-msg" style="color: var(--text-muted); font-weight: 500;"></span>
-            <button id="logout-btn" class="btn btn-outline" style="color: var(--primary-color); border-color: var(--primary-color);">Logout</button>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                ✨ Lumina
+            </div>
+            <div class="nav-menu">
+                <div class="nav-item active" id="nav-students" onclick="switchView('students')">
+                    👥 Students Activity
+                </div>
+                <div class="nav-item" id="nav-create" onclick="switchView('create')">
+                    ➕ Create Assessment
+                </div>
+                <div class="nav-item" id="nav-reports" onclick="switchView('reports')">
+                    📊 Assessment Reports
+                </div>
+            </div>
+            <div style="padding: 20px; border-top: 1px solid var(--border-color);">
+                <button id="logout-btn" class="btn btn-outline" style="width: 100%; color: var(--primary-color); border-color: var(--border-color);">Log out</button>
+            </div>
         </div>
-    </header>
-    
-    <div class="dash-container">
-        <div class="dash-sidebar dash-card">
-            <h2 style="margin-top: 0;">My Students</h2>
-            <ul class="student-list" id="student-list">
-                <li style="padding: 15px; color: var(--text-muted);">Loading students...</li>
-            </ul>
-        </div>
-        
-        <div class="dash-main dash-card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                <h2 id="selected-student-name" style="margin: 0;">Select a student</h2>
-                <button id="summarize-btn" class="btn" style="display:none;">✨ Summarize Weaknesses</button>
-            </div>
+
+        <!-- Main Content Area -->
+        <div class="main-content">
             
-            <div id="ai-summary" class="ai-summary-box" style="display:none;"></div>
-            
-            <div id="chat-log" class="chat-log" style="display: none;">
-                <!-- Chat logs will appear here -->
+            <!-- Students Activity View -->
+            <div id="view-students" class="view-panel active" style="height: 100%; display: flex; flex-direction: column; padding: 0;">
+                <div class="dash-header">
+                    <h1>👥 Students Activity</h1>
+                </div>
+                <div style="display: flex; flex: 1; overflow: hidden; padding: 30px; gap: 30px;">
+                    <div class="dash-card" style="width: 280px; flex-shrink: 0; overflow-y: auto;">
+                        <h3 style="margin-top: 0;">My Students</h3>
+                        <ul class="student-list" id="student-list">
+                            <li style="padding: 15px; color: var(--text-muted);">Loading students...</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="dash-card" style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-shrink: 0;">
+                            <h2 id="selected-student-name" style="margin: 0;">Select a student</h2>
+                            <button id="summarize-btn" class="btn" style="display:none;">✨ Summarize Weaknesses</button>
+                        </div>
+                        
+                        <div id="ai-summary" class="ai-summary-box" style="display:none; flex-shrink: 0;"></div>
+                        
+                        <div id="chat-log" class="chat-log" style="display: none; flex: 1; overflow-y: auto; max-height: none;">
+                            <!-- Chat logs will appear here -->
+                        </div>
+                        
+                        <div id="no-selection-msg" style="text-align: center; padding: 40px; color: var(--text-muted); background: #f8fafc; border-radius: 8px; flex: 1;">
+                            <p>Click on a student from the sidebar to view their learning activity and analyze their chat history.</p>
+                        </div>
+                    </div>
+                </div>
             </div>
-            
-            <div id="no-selection-msg" style="text-align: center; padding: 40px; color: var(--text-muted); background: #f8fafc; border-radius: 8px;">
-                <p>Click on a student from the sidebar to view their learning activity and analyze their chat history.</p>
+
+            <!-- Create Assessment View -->
+            <div id="view-create" class="view-panel">
+                <h1 style="margin-top:0;">Create Assessment</h1>
+                <p style="color: var(--text-muted); margin-bottom: 30px;">Assign quizzes or AI-graded question papers to your students.</p>
+                
+                <div class="dash-card">
+                    <div class="tabs">
+                        <button class="tab-btn active" onclick="switchCreateTab('mcq')">Multiple Choice Quiz</button>
+                        <button class="tab-btn" onclick="switchCreateTab('pdf')">PDF Question Paper</button>
+                    </div>
+                    
+                    <!-- MCQ Form -->
+                    <div id="create-mcq" class="tab-content active">
+                        <form id="form-mcq">
+                            <div class="form-group">
+                                <label>Quiz Title</label>
+                                <input type="text" id="mcq-title" required placeholder="e.g. Chapter 5 Science Quiz">
+                            </div>
+                            
+                            <div id="mcq-questions-container">
+                                <!-- JS inserts questions here -->
+                            </div>
+                            
+                            <button type="button" class="btn btn-outline" style="color: var(--text-main); border-color: var(--border-color); width: 100%; margin-bottom: 20px;" onclick="addMCQQuestion()">+ Add Question</button>
+                            
+                            <button type="submit" class="btn">Publish Quiz</button>
+                            <div id="mcq-msg"></div>
+                        </form>
+                    </div>
+                    
+                    <!-- PDF Form -->
+                    <div id="create-pdf" class="tab-content">
+                        <form id="form-pdf">
+                            <div class="form-group">
+                                <label>Assessment Title</label>
+                                <input type="text" id="pdf-title" required placeholder="e.g. Final Semester Physics Paper">
+                            </div>
+                            <div class="form-group">
+                                <label>Upload Question Paper (PDF)</label>
+                                <input type="file" id="pdf-question" accept="application/pdf" style="padding: 10px; border: 2px dashed var(--border-color);" required>
+                                <p style="font-size: 12px; color: var(--text-muted); margin-top: 5px;">Students will view this and type their answers in a text box.</p>
+                            </div>
+                            <div class="form-group">
+                                <label>Upload Answer Key (PDF)</label>
+                                <input type="file" id="pdf-answer" accept="application/pdf" style="padding: 10px; border: 2px dashed var(--border-color);" required>
+                                <p style="font-size: 12px; color: var(--text-muted); margin-top: 5px;">Lumina AI will use this key to automatically grade student submissions.</p>
+                            </div>
+                            <button type="submit" class="btn">Publish Assessment</button>
+                            <div id="pdf-msg"></div>
+                        </form>
+                    </div>
+                </div>
             </div>
+
+            <!-- Reports View -->
+            <div id="view-reports" class="view-panel">
+                <h1 style="margin-top:0;">Assessment Reports</h1>
+                <p style="color: var(--text-muted); margin-bottom: 30px;">Select an assessment to view student grades and feedback.</p>
+                
+                <div class="dash-card" style="margin-bottom: 20px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Select Assessment</label>
+                        <select id="report-assessment-select" onchange="loadReportData()">
+                            <option value="">Select an assessment...</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="dash-card" id="report-data-container" style="display: none;">
+                    <h3 style="margin-top:0;">Student Grades</h3>
+                    <div style="overflow-x: auto;">
+                        <table id="reports-table">
+                            <thead>
+                                <tr>
+                                    <th>Student</th>
+                                    <th>Score</th>
+                                    <th>AI Feedback / Report</th>
+                                    <th>Submission Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </div>
-
-    <script src="teacher.js?v=2"></script>
+    
+    <script src="teacher.js?v=6"></script>
+    <script src="teacher_assessments.js?v=6"></script>
 </body>
 </html>

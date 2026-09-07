@@ -30,3 +30,48 @@ class ChatMessage(Base):
     
     user = relationship("User", back_populates="messages")
 
+class Assessment(Base):
+    __tablename__ = "assessments"
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String, nullable=False)
+    type = Column(String, nullable=False) # "MCQ" or "PDF"
+    teacher_id = Column(Integer, ForeignKey("users.id"))
+    
+    # For PDF type
+    question_pdf_filename = Column(String, nullable=True)
+    answer_key_pdf_filename = Column(String, nullable=True)
+    
+    # Relationships
+    questions = relationship("MCQQuestion", back_populates="assessment", cascade="all, delete-orphan")
+    attempts = relationship("AssessmentAttempt", back_populates="assessment", cascade="all, delete-orphan")
+
+class MCQQuestion(Base):
+    __tablename__ = "mcq_questions"
+    id = Column(Integer, primary_key=True, index=True)
+    assessment_id = Column(Integer, ForeignKey("assessments.id"))
+    question_text = Column(String, nullable=False)
+    option_a = Column(String, nullable=False)
+    option_b = Column(String, nullable=False)
+    option_c = Column(String, nullable=False)
+    option_d = Column(String, nullable=False)
+    correct_option = Column(String, nullable=False) # "A", "B", "C", "D"
+    
+    assessment = relationship("Assessment", back_populates="questions")
+
+class AssessmentAttempt(Base):
+    __tablename__ = "assessment_attempts"
+    id = Column(Integer, primary_key=True, index=True)
+    assessment_id = Column(Integer, ForeignKey("assessments.id"))
+    student_id = Column(Integer, ForeignKey("users.id"))
+    
+    # Scoring
+    score = Column(Integer, nullable=True) 
+    total = Column(Integer, nullable=True)
+    
+    student_answers_text = Column(Text, nullable=True)
+    feedback_report = Column(Text, nullable=True)
+    timestamp = Column(DateTime, default=datetime.utcnow)
+    
+    assessment = relationship("Assessment", back_populates="attempts")
+    student = relationship("User")
+

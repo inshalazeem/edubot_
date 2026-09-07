@@ -3,36 +3,72 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lumina - Tutor</title>
-    <link rel="stylesheet" href="style.css?v=4">
+    <title>Lumina - Student Portal</title>
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
-    <div class="chat-container">
-        <header class="chat-header">
-            <div class="title-area">
-                <h1>✨ Lumina</h1>
-                <p>Your AI Science Tutor</p>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                ✨ Lumina
             </div>
-            <div style="display: flex; gap: 10px;">
-                <button id="progress-btn" class="btn btn-outline">My Progress</button>
-                <button id="logout-btn" class="btn btn-outline">Logout</button>
-            </div>
-        </header>
-        
-        <div class="chat-box" id="chat-box">
-            <div class="message ai-message">
-                <div class="message-content">
-                    Hello! I'm Lumina, your personal educational tutor. What would you like to learn about today?
+            <div class="nav-menu">
+                <div class="nav-item active" id="nav-chat" onclick="switchView('chat')">
+                    💬 Lumina Chat
+                </div>
+                <div class="nav-item" id="nav-assessments" onclick="switchView('assessments')">
+                    📝 Assessments
                 </div>
             </div>
+            <div style="padding: 20px; border-top: 1px solid var(--border-color);">
+                <button id="logout-btn" class="btn btn-outline" style="width: 100%; color: var(--primary-color); border-color: var(--border-color);">Log out</button>
+            </div>
         </div>
-        
-        <div class="input-area">
-            <input type="text" id="user-input" placeholder="Ask a question about your science book..." autocomplete="off" />
-            <button id="send-btn" class="btn">Send ✨</button>
+
+        <!-- Main Content Area -->
+        <div class="main-content">
+            
+            <!-- Chat View -->
+            <div id="view-chat" class="view-panel active" style="height: 100%; display: flex; flex-direction: column; padding: 0;">
+                <div class="chat-header">
+                    <div class="title-area">
+                        <h1>✨ Chat with Lumina</h1>
+                        <p>Your personal AI tutor. Ask me anything about your studies!</p>
+                    </div>
+                </div>
+                
+                <div class="chat-box" id="chat-box" style="box-shadow: none;">
+                    <div class="message ai-message">
+                        <div class="message-content">Hello! I'm Lumina. What would you like to learn about today?</div>
+                    </div>
+                </div>
+                
+                <div class="input-area">
+                    <input type="text" id="user-input" placeholder="Type your question here...">
+                    <button class="btn" id="send-btn">Send ✨</button>
+                </div>
+            </div>
+
+            <!-- Assessments View -->
+            <div id="view-assessments" class="view-panel">
+                <h1 style="margin-top:0;">Your Assessments</h1>
+                <p style="color: var(--text-muted); margin-bottom: 30px;">Complete your assigned quizzes and question papers here.</p>
+                <div class="assessment-grid" id="assessments-grid" style="padding: 0;">
+                    <!-- Assessment cards populated here -->
+                </div>
+            </div>
+            
+            <!-- Take Assessment View -->
+            <div id="view-take-assessment" class="view-panel">
+                <button class="btn btn-outline" style="color: var(--text-main); margin-bottom: 20px; border-color: var(--border-color);" onclick="switchView('assessments')">← Back</button>
+                <h1 id="take-title">Assessment</h1>
+                <div id="take-content"></div>
+            </div>
+
         </div>
     </div>
     
-    <script src="app.js?v=4"></script>
+    <script src="app.js?v=6"></script>
 </body>
 </html>
