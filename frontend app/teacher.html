@@ -23,6 +23,9 @@
                 <div class="nav-item" id="nav-reports" onclick="switchView('reports')">
                     📊 Assessment Reports
                 </div>
+                <div class="nav-item" id="nav-ai-tests" onclick="switchView('ai-tests')">
+                    🤖 AI Quizzes
+                </div>
             </div>
             <div style="padding: 20px; border-top: 1px solid var(--border-color);">
                 <button id="logout-btn" class="btn btn-outline" style="width: 100%; color: var(--primary-color); border-color: var(--border-color);">Log out</button>
@@ -48,10 +51,7 @@
                     <div class="dash-card" style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-shrink: 0;">
                             <h2 id="selected-student-name" style="margin: 0;">Select a student</h2>
-                            <button id="summarize-btn" class="btn" style="display:none;">✨ Summarize Weaknesses</button>
                         </div>
-                        
-                        <div id="ai-summary" class="ai-summary-box" style="display:none; flex-shrink: 0;"></div>
                         
                         <div id="chat-log" class="chat-log" style="display: none; flex: 1; overflow-y: auto; max-height: none;">
                             <!-- Chat logs will appear here -->
@@ -152,10 +152,41 @@
                 </div>
             </div>
 
+            <!-- AI Interactive Quizzes View -->
+            <div id="view-ai-tests" class="view-panel" style="display:none; height: 100%; display: flex; flex-direction: column; padding: 0;">
+                <div class="dash-header">
+                    <h1>🤖 AI Interactive Quizzes</h1>
+                </div>
+                <div style="display: flex; flex: 1; overflow: hidden; padding: 30px; gap: 30px;">
+                    <!-- Left Sidebar for Student List -->
+                    <div class="dash-card" style="width: 280px; flex-shrink: 0; overflow-y: auto;">
+                        <h3 style="margin-top: 0;">Students</h3>
+                        <ul class="student-list" id="ai-quiz-student-list">
+                            <li style="padding: 15px; color: var(--text-muted);">Loading students...</li>
+                        </ul>
+                    </div>
+                    
+                    <!-- Right Area for Quiz Details -->
+                    <div class="dash-card" style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-shrink: 0;">
+                            <h2 id="ai-quiz-selected-student-name" style="margin: 0;">Select a student</h2>
+                        </div>
+                        
+                        <div id="ai-quiz-container" style="display: none; flex: 1; overflow-y: auto; max-height: none;">
+                            <!-- Quizzes will appear here -->
+                        </div>
+                        
+                        <div id="ai-quiz-no-selection-msg" style="text-align: center; padding: 40px; color: var(--text-muted); background: #f8fafc; border-radius: 8px; flex: 1;">
+                            <p>Click on a student from the sidebar to view the interactive AI quizzes they have taken.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </div>
     
-    <script src="teacher.js?v=6"></script>
-    <script src="teacher_assessments.js?v=6"></script>
+    <script src="teacher.js?v=8"></script>
+    <script src="teacher_assessments.js?v=8"></script>
 </body>
 </html>

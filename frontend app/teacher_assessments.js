@@ -1,16 +1,29 @@
 
 // Navigation
 function switchView(viewName) {
-    document.querySelectorAll('.view-panel').forEach(panel => panel.classList.remove('active'));
+    document.querySelectorAll('.view-panel').forEach(panel => {
+        panel.classList.remove('active');
+        panel.style.display = 'none';
+    });
     document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
     
-    document.getElementById('view-' + viewName).classList.add('active');
+    const activePanel = document.getElementById('view-' + viewName);
+    if (activePanel) {
+        activePanel.classList.add('active');
+        if (viewName === 'students' || viewName === 'ai-tests') {
+            activePanel.style.display = 'flex';
+        } else {
+            activePanel.style.display = 'block';
+        }
+    }
     
     const navItem = document.getElementById('nav-' + viewName);
     if (navItem) navItem.classList.add('active');
 
     if (viewName === 'reports') {
         loadAssessmentsDropdown();
+    } else if (viewName === 'ai-tests') {
+        if (typeof loadAITests === 'function') loadAITests();
     }
 }
 

@@ -16,9 +16,15 @@ class User(Base):
     username = Column(String, unique=True, index=True, nullable=False)
     password_hash = Column(String, nullable=False)
     role = Column(String, nullable=False) # 'student', 'teacher', 'admin'
+    teacher_id = Column(Integer, ForeignKey("users.id"), nullable=True) # DEPRECATED: use teacher_student_link
     
     # Relationship to chat messages
     messages = relationship("ChatMessage", back_populates="user")
+
+class TeacherStudentLink(Base):
+    __tablename__ = "teacher_student_link"
+    teacher_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    student_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
 
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
@@ -81,3 +87,16 @@ class Subject(Base):
     name = Column(String, nullable=False)
     filename = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+class TestSummary(Base):
+    __tablename__ = "test_summaries"
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("users.id"))
+    subject = Column(String, nullable=False)
+    score = Column(String, nullable=True)
+    teacher_summary = Column(Text, nullable=True)
+    chat_log = Column(Text, nullable=True)
+    correct_answers = Column(Text, nullable=True)
+    wrong_answers = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    
+    student = relationship("User")

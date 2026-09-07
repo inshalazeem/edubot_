@@ -14,8 +14,11 @@
                 ✨ Lumina
             </div>
             <div class="nav-menu">
-                <div class="nav-item active">
+                <div class="nav-item active" onclick="switchAdminView('admin')" id="nav-admin">
                     ⚙️ Administration
+                </div>
+                <div class="nav-item" onclick="switchAdminView('edit-users')" id="nav-edit-users">
+                    ✏️ Edit Users
                 </div>
             </div>
             <div style="padding: 20px; border-top: 1px solid var(--border-color);">
@@ -30,87 +33,136 @@
                 <span id="welcome-msg" style="color: var(--text-muted); font-weight: 500;"></span>
             </div>
             
-            <div class="dash-container" style="max-width: 800px; display: block; margin: 40px auto; padding: 0 20px;">
-                
-                <div class="dash-card" style="margin-bottom: 30px;">
-                    <h2 style="margin-top: 0;">Add New User</h2>
-                    <form id="add-user-form">
-                        <div class="form-group">
-                            <label>Username</label>
-                            <input type="text" id="new-username" placeholder="e.g. jsmith" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Password</label>
-                            <input type="password" id="new-password" placeholder="••••••••" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Role</label>
-                            <select id="new-role">
-                                <option value="student">Student</option>
-                                <option value="teacher">Teacher</option>
-                                <option value="admin">Admin</option>
-                            </select>
-                        </div>
-                        <button type="submit" class="btn" style="background-color: #10b981;">Create User</button>
-                        <div id="user-msg-success" class="alert-success">User created successfully!</div>
-                        <div id="user-msg-error" class="alert-error">Failed to create user.</div>
-                    </form>
-                </div>
-                
-                <div class="dash-card">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                        <h2 style="margin: 0;">Knowledge Base Subjects</h2>
-                        <button class="btn" onclick="showAddSubjectForm()" style="background-color: #3b82f6;">+ Add Subject</button>
-                    </div>
+            <!-- Administration View -->
+            <div id="view-admin" class="view-panel" style="display: block;">
+                <div class="dash-container" style="max-width: 800px; display: block; margin: 40px auto; padding: 0 20px;">
                     
-                    <div style="overflow-x: auto; margin-bottom: 30px;">
-                        <table id="subjects-table" style="width: 100%; border-collapse: collapse; text-align: left;">
-                            <thead>
-                                <tr style="background: #f8fafc; border-bottom: 2px solid var(--border-color);">
-                                    <th style="padding: 12px; font-weight: 600;">ID</th>
-                                    <th style="padding: 12px; font-weight: 600;">Subject Name</th>
-                                    <th style="padding: 12px; font-weight: 600;">Filename</th>
-                                    <th style="padding: 12px; font-weight: 600; text-align: right;">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="subjects-tbody">
-                                <!-- Populated by JS -->
-                                <tr><td colspan="4" style="padding: 15px; text-align: center; color: var(--text-muted);">Loading subjects...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div id="subject-form-container" style="display: none; padding: 20px; background: #f8fafc; border: 1px solid var(--border-color); border-radius: 8px;">
-                        <h3 id="subject-form-title" style="margin-top: 0;">Add New Subject</h3>
-                        <form id="subject-form">
-                            <input type="hidden" id="subject-id">
+                    <div class="dash-card" style="margin-bottom: 30px;">
+                        <h2 style="margin-top: 0;">Add New User</h2>
+                        <form id="add-user-form">
                             <div class="form-group">
-                                <label>Subject Name</label>
-                                <input type="text" id="subject-name" placeholder="e.g. 10th Grade Biology" required>
+                                <label>Username</label>
+                                <input type="text" id="new-username" placeholder="e.g. jsmith" required>
                             </div>
                             <div class="form-group">
-                                <label>Upload Textbook / Syllabus (PDF)</label>
-                                <input type="file" id="subject-pdf" accept="application/pdf" style="padding: 10px; border: 2px dashed var(--border-color); cursor: pointer;" required>
-                                <p id="subject-file-hint" style="font-size: 12px; color: var(--text-muted); margin-top: 5px; display: none;">Leave empty to keep current file.</p>
+                                <label>Password</label>
+                                <input type="password" id="new-password" placeholder="••••••••" required>
                             </div>
-                            <div style="display: flex; gap: 10px;">
-                                <button type="submit" class="btn">Save & Process</button>
-                                <button type="button" class="btn btn-outline" onclick="hideSubjectForm()">Cancel</button>
+                            <div class="form-group">
+                                <label>Role</label>
+                                <select id="new-role">
+                                    <option value="student">Student</option>
+                                    <option value="teacher">Teacher</option>
+                                    <option value="admin">Admin</option>
+                                </select>
                             </div>
-                            <div id="subject-msg-success" class="alert-success">✨ Subject successfully processed!</div>
-                            <div id="subject-msg-error" class="alert-error">Failed to process subject.</div>
-                            <div id="subject-msg-loading" style="display:none; margin-top: 15px; color: var(--primary-color); display: flex; align-items: center; gap: 10px;">
-                                <div class="loading"><div></div><div></div><div></div></div>
-                                Processing book... this may take a few minutes depending on the PDF size.
-                            </div>
+                            <button type="submit" class="btn" style="background-color: #10b981;">Create User</button>
+                            <div id="user-msg-success" class="alert-success">User created successfully!</div>
+                            <div id="user-msg-error" class="alert-error">Failed to create user.</div>
                         </form>
                     </div>
+                    
+                    <div class="dash-card" style="margin-bottom: 30px;">
+                        <h2 style="margin-top: 0;">Teacher & Student Management</h2>
+                        <p style="color: var(--text-muted); margin-bottom: 20px;">Assign teachers to students so they can monitor their activity.</p>
+                        
+                        <div style="overflow-x: auto;">
+                            <table id="assignment-table" style="width: 100%; border-collapse: collapse; text-align: left;">
+                                <thead>
+                                    <tr style="background: #f8fafc; border-bottom: 2px solid var(--border-color);">
+                                        <th style="padding: 12px; font-weight: 600;">Teacher</th>
+                                        <th style="padding: 12px; font-weight: 600;">Assigned Students</th>
+                                        <th style="padding: 12px; font-weight: 600; text-align: right;">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="assignment-tbody">
+                                    <tr><td colspan="3" style="padding: 15px; text-align: center; color: var(--text-muted);">Loading students and teachers...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="dash-card">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                            <h2 style="margin: 0;">Knowledge Base Subjects</h2>
+                            <button class="btn" onclick="showAddSubjectForm()" style="background-color: #3b82f6;">+ Add Subject</button>
+                        </div>
+                        
+                        <div style="overflow-x: auto; margin-bottom: 30px;">
+                            <table id="subjects-table" style="width: 100%; border-collapse: collapse; text-align: left;">
+                                <thead>
+                                    <tr style="background: #f8fafc; border-bottom: 2px solid var(--border-color);">
+                                        <th style="padding: 12px; font-weight: 600;">ID</th>
+                                        <th style="padding: 12px; font-weight: 600;">Subject Name</th>
+                                        <th style="padding: 12px; font-weight: 600;">Filename</th>
+                                        <th style="padding: 12px; font-weight: 600; text-align: right;">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="subjects-tbody">
+                                    <!-- Populated by JS -->
+                                    <tr><td colspan="4" style="padding: 15px; text-align: center; color: var(--text-muted);">Loading subjects...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div id="subject-form-container" style="display: none; padding: 20px; background: #f8fafc; border: 1px solid var(--border-color); border-radius: 8px;">
+                            <h3 id="subject-form-title" style="margin-top: 0;">Add New Subject</h3>
+                            <form id="subject-form">
+                                <input type="hidden" id="subject-id">
+                                <div class="form-group">
+                                    <label>Subject Name</label>
+                                    <input type="text" id="subject-name" placeholder="e.g. 10th Grade Biology" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Upload Textbook / Syllabus (PDF)</label>
+                                    <input type="file" id="subject-pdf" accept="application/pdf" style="padding: 10px; border: 2px dashed var(--border-color); cursor: pointer;" required>
+                                    <p id="subject-file-hint" style="font-size: 12px; color: var(--text-muted); margin-top: 5px; display: none;">Leave empty to keep current file.</p>
+                                </div>
+                                <div style="display: flex; gap: 10px;">
+                                    <button type="submit" class="btn">Save & Process</button>
+                                    <button type="button" class="btn btn-outline" onclick="hideSubjectForm()">Cancel</button>
+                                </div>
+                                <div id="subject-msg-success" class="alert-success">✨ Subject successfully processed!</div>
+                                <div id="subject-msg-error" class="alert-error">Failed to process subject.</div>
+                                <div id="subject-msg-loading" style="display:none; margin-top: 15px; color: var(--primary-color); display: flex; align-items: center; gap: 10px;">
+                                    <div class="loading"><div></div><div></div><div></div></div>
+                                    Processing book... this may take a few minutes depending on the PDF size.
+                                </div>
+                            </form>
+                        </div>
+                    </div>
                 </div>
-                
             </div>
+
+            <!-- Edit Users View -->
+            <div id="view-edit-users" class="view-panel" style="display: none;">
+                <div class="dash-container" style="max-width: 800px; display: block; margin: 40px auto; padding: 0 20px;">
+                    <div class="dash-card">
+                        <h2 style="margin-top: 0;">Edit Existing Users</h2>
+                        <p style="color: var(--text-muted); margin-bottom: 20px;">Change usernames or passwords for existing accounts.</p>
+                        
+                        <div style="overflow-x: auto;">
+                            <table id="edit-users-table" style="width: 100%; border-collapse: collapse; text-align: left;">
+                                <thead>
+                                    <tr style="background: #f8fafc; border-bottom: 2px solid var(--border-color);">
+                                        <th style="padding: 12px; font-weight: 600;">Role</th>
+                                        <th style="padding: 12px; font-weight: 600;">Username</th>
+                                        <th style="padding: 12px; font-weight: 600;">New Password (Optional)</th>
+                                        <th style="padding: 12px; font-weight: 600; text-align: right;">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="edit-users-tbody">
+                                    <tr><td colspan="4" style="padding: 15px; text-align: center; color: var(--text-muted);">Loading users...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </div>
 
-    <script src="admin.js?v=3"></script>
+    <script src="admin.js?v=12"></script>
 </body>
 </html>

@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 
 from chatbot import get_chat_response
 from database import get_db, init_db
-from models import User, ChatMessage, RoleEnum, Assessment, MCQQuestion, AssessmentAttempt, Subject
+from models import Base, User, ChatMessage, RoleEnum, Assessment, MCQQuestion, AssessmentAttempt, Subject, TestSummary, TeacherStudentLink
 
 SECRET_KEY = "super-secret-edubot-key"
 ALGORITHM = "HS256"
@@ -116,6 +116,52 @@ async def chat_endpoint(request: ChatRequest, current_user: User = Depends(get_c
     try:
         reply = get_chat_response(messages_dict, request.subject_filename)
         
+        # Check for test report tag
+        import re, json
+        report_match = re.search(r'\[TEST_REPORT:\s*(\{.*?\})\s*\]', reply, re.DOTALL)
+        if report_match:
+            try:
+                report_data = json.loads(report_match.group(1))
+                # Find the start of the quiz by going backwards
+                start_idx = 0
+                for i in range(len(messages_dict) - 1, -1, -1):
+                    content_lower = messages_dict[i]['content'].lower()
+                    if "quiz" in content_lower or "test" in content_lower:
+                        start_idx = i
+                        # Include the AI's prompt if it asked for the test
+                        if messages_dict[i]['role'] == 'model' and i > 0:
+                            start_idx = i - 1
+                        elif messages_dict[i]['role'] == 'user':
+                            start_idx = i
+                        break
+                
+                log_messages = messages_dict[start_idx:]
+                log_text = "\n\n".join([f"**{m['role'].capitalize()}**: {m['content']}" for m in log_messages])
+                # Also append the AI's final graded response (without the secret tag)
+                clean_reply = reply.replace(report_match.group(0), "").strip()
+                log_text += f"\n\n**Model**: {clean_reply}"
+                
+                # Parse correct and wrong answers (could be lists or strings)
+                def parse_answers(val):
+                    if not val: return ""
+                    if isinstance(val, list): return "\n".join(f"- {v}" for v in val)
+                    return str(val)
+
+                test_summary = TestSummary(
+                    student_id=current_user.id,
+                    subject=request.subject_filename or "General",
+                    score=report_data.get("score", ""),
+                    teacher_summary=report_data.get("weakness_summary", ""),
+                    chat_log=log_text,
+                    correct_answers=parse_answers(report_data.get("correct_answers", "")),
+                    wrong_answers=parse_answers(report_data.get("wrong_answers", ""))
+                )
+                db.add(test_summary)
+                # Remove the tag from the reply shown to the student
+                reply = reply.replace(report_match.group(0), "").strip()
+            except json.JSONDecodeError:
+                print("Failed to parse TEST_REPORT JSON")
+
         # Log the conversation in DB
         if request.messages:
             last_msg = request.messages[-1]
@@ -130,39 +176,53 @@ async def chat_endpoint(request: ChatRequest, current_user: User = Depends(get_c
 
 @app.get("/api/teacher/students")
 def get_students(current_user: User = Depends(get_current_teacher), db: Session = Depends(get_db)):
-    students = db.query(User).filter(User.role == RoleEnum.student.value).all()
+    # Admin sees all
+    if current_user.role == RoleEnum.admin.value:
+        students = db.query(User).filter(User.role == RoleEnum.student.value).all()
+    else:
+        students = db.query(User).join(TeacherStudentLink, User.id == TeacherStudentLink.student_id).filter(
+            User.role == RoleEnum.student.value,
+            TeacherStudentLink.teacher_id == current_user.id
+        ).all()
     return [{"id": s.id, "username": s.username} for s in students]
 
 @app.get("/api/teacher/student/{student_id}/activity")
 def get_student_activity(student_id: int, current_user: User = Depends(get_current_teacher), db: Session = Depends(get_db)):
+    if current_user.role != RoleEnum.admin.value:
+        link = db.query(TeacherStudentLink).filter(TeacherStudentLink.student_id == student_id, TeacherStudentLink.teacher_id == current_user.id).first()
+        if not link:
+            raise HTTPException(status_code=403, detail="Not authorized to view this student")
+            
     logs = db.query(ChatMessage).filter(ChatMessage.user_id == student_id).order_by(ChatMessage.timestamp.desc()).limit(50).all()
     return [{"role": msg.role, "content": msg.content, "timestamp": msg.timestamp} for msg in logs]
 
 from google import genai
 
-@app.get("/api/teacher/student/{student_id}/summary")
-def get_student_summary(student_id: int, current_user: User = Depends(get_current_teacher), db: Session = Depends(get_db)):
-    # Fetch recent student questions
-    logs = db.query(ChatMessage).filter(
-        ChatMessage.user_id == student_id, 
-        ChatMessage.role == 'user'
-    ).order_by(ChatMessage.timestamp.desc()).limit(20).all()
-    
-    if not logs:
-        return {"summary": "Not enough data to summarize yet."}
-        
-    questions = "\n".join([f"- {msg.content}" for msg in logs])
-    prompt = f"You are a teacher's assistant. Based on the following recent questions asked by a student, write a short 2-3 sentence summary of what topics they are currently studying and identify any specific areas they seem to be struggling with or asking a lot of questions about.\n\nQuestions:\n{questions}"
-    
-    try:
-        client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-        response = client.models.generate_content(
-            model='gemini-2.5-flash',
-            contents=prompt
-        )
-        return {"summary": response.text}
-    except Exception as e:
-        return {"summary": "Error generating summary: " + str(e)}
+
+
+@app.get("/api/teacher/test-summaries")
+def get_test_summaries(current_user: User = Depends(get_current_teacher), db: Session = Depends(get_db)):
+    if current_user.role == RoleEnum.admin.value:
+        summaries = db.query(TestSummary).order_by(TestSummary.created_at.desc()).all()
+    else:
+        summaries = db.query(TestSummary).join(User).join(TeacherStudentLink, User.id == TeacherStudentLink.student_id).filter(
+            TeacherStudentLink.teacher_id == current_user.id
+        ).order_by(TestSummary.created_at.desc()).all()
+    results = []
+    for s in summaries:
+        results.append({
+            "id": s.id,
+            "student_id": s.student_id,
+            "student_name": s.student.username if s.student else "Unknown",
+            "subject": s.subject,
+            "score": s.score,
+            "teacher_summary": s.teacher_summary,
+            "chat_log": s.chat_log,
+            "correct_answers": s.correct_answers,
+            "wrong_answers": s.wrong_answers,
+            "created_at": s.created_at.isoformat()
+        })
+    return results
 
 class NewUserRequest(BaseModel):
     username: str
@@ -173,12 +233,81 @@ class NewUserRequest(BaseModel):
 def create_user(req: NewUserRequest, current_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
     if db.query(User).filter(User.username == req.username).first():
         raise HTTPException(status_code=400, detail="Username already registered")
-        
+    
     hashed = bcrypt.hashpw(req.password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-    new_user = User(username=req.username, password_hash=hashed, role=req.role)
-    db.add(new_user)
+    user = User(username=req.username, password_hash=hashed, role=req.role)
+    db.add(user)
     db.commit()
     return {"success": True}
+
+@app.get("/api/admin/all-users")
+def get_all_users(current_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    users = db.query(User).all()
+    return [{"id": u.id, "username": u.username, "role": u.role} for u in users]
+
+class UpdateUserRequest(BaseModel):
+    username: str
+    password: str | None = None
+    role: str | None = None
+
+@app.put("/api/admin/users/{user_id}")
+def update_user(user_id: int, req: UpdateUserRequest, current_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+        
+    # Check if username is taken by someone else
+    existing = db.query(User).filter(User.username == req.username, User.id != user_id).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Username already taken")
+        
+    user.username = req.username
+    if req.password and len(req.password.strip()) > 0:
+        user.password_hash = bcrypt.hashpw(req.password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+    if req.role and req.role in [RoleEnum.student.value, RoleEnum.teacher.value, RoleEnum.admin.value]:
+        user.role = req.role
+        
+    db.commit()
+    return {"success": True}
+
+@app.get("/api/admin/teachers")
+def admin_get_teachers(current_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    teachers = db.query(User).filter(User.role == RoleEnum.teacher.value).all()
+    return [{"id": t.id, "username": t.username} for t in teachers]
+
+@app.get("/api/admin/students")
+def admin_get_students(current_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    students = db.query(User).filter(User.role == RoleEnum.student.value).all()
+    links = db.query(TeacherStudentLink).all()
+    
+    result = []
+    for s in students:
+        t_ids = [link.teacher_id for link in links if link.student_id == s.id]
+        result.append({"id": s.id, "username": s.username, "teacher_ids": t_ids})
+        
+    return result
+
+class AssignStudentsRequest(BaseModel):
+    teacher_id: int
+    student_ids: list[int]
+
+@app.post("/api/admin/assign-students")
+def admin_assign_students(req: AssignStudentsRequest, current_user: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    teacher = db.query(User).filter(User.id == req.teacher_id, User.role == RoleEnum.teacher.value).first()
+    if not teacher:
+        raise HTTPException(status_code=404, detail="Teacher not found")
+        
+    # Unassign any students currently assigned to this teacher
+    db.query(TeacherStudentLink).filter(TeacherStudentLink.teacher_id == teacher.id).delete()
+        
+    # Assign new students
+    if req.student_ids:
+        new_students = db.query(User).filter(User.id.in_(req.student_ids), User.role == RoleEnum.student.value).all()
+        for s in new_students:
+            db.add(TeacherStudentLink(teacher_id=teacher.id, student_id=s.id))
+            
+    db.commit()
+    return {"msg": "Students assigned successfully"}
 
 from fastapi import UploadFile, File, Form, BackgroundTasks
 import shutil
