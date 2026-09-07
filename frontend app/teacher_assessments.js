@@ -209,3 +209,4 @@ async function loadReportData() {
         tbody.innerHTML = '<tr><td colspan="4" class="alert-error" style="display:table-cell">Failed to load reports.</td></tr>';
     }
 }
+

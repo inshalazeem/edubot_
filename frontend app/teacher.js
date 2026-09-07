@@ -6,7 +6,10 @@ if (!token || (role !== 'teacher' && role !== 'admin')) {
     window.location.href = '/login.html';
 }
 
-document.getElementById('welcome-msg').textContent = `Welcome, Teacher ${username}!`;
+const welcomeMsg = document.getElementById('welcome-msg');
+if (welcomeMsg) {
+    welcomeMsg.textContent = `Welcome, Teacher ${username}!`;
+}
 
 document.getElementById('logout-btn').addEventListener('click', () => {
     localStorage.clear();

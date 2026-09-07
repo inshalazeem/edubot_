@@ -84,3 +84,4 @@ When an admin uploads a PDF textbook:
 3. `GoogleGenerativeAIEmbeddings` converts the chunks into vectors.
 4. The vectors are saved locally into a `chroma_db_google` directory.
 5. When a student asks a question, Lumina searches the vector database for the most relevant textbook paragraphs and uses them as context to construct a highly accurate answer.
+
