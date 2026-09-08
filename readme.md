@@ -89,3 +89,22 @@ When an admin uploads a PDF textbook:
 4. The vectors are saved locally into a `chroma_db_google` directory.
 5. When a student asks a question, Lumina searches the vector database for the most relevant textbook paragraphs and uses them as context to construct a highly accurate answer.
 
+
+## 🐳 Running with Docker
+
+Lumina is fully Dockerized and ready to run in any environment!
+
+1. **Build the Docker Image**
+   ```bash
+   docker build -t lumina-edubot .
+   ```
+
+2. **Run the Container**
+   ```bash
+   docker run -p 8000:8000 -e GEMINI_API_KEY="your_google_api_key_here" lumina-edubot
+   ```
+
+3. **Access the App**
+   Open your browser and navigate to: `http://localhost:8000`
+
+> **Note**: The `.dockerignore` file prevents your local SQLite and ChromaDB databases from being copied into the container so it starts fresh. Lumina will automatically recreate the database schema and seed the default testing accounts on startup!

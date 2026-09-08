@@ -1,0 +1,10 @@
+﻿.env
+__pycache__/
+*.pyc
+venv/
+.git/
+.vscode/
+
+# Ignore local databases so the container starts fresh
+backend api/edubot.db
+backend api/chroma_db_local/
